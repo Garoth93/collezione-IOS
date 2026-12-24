@@ -51,7 +51,7 @@ struct CategoriesView: View {
             ShapeBadge(icon: c.icon, tones: m3.tones(c.color), shape: c.shape, filled: true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(c.name).font(.m3TitleMedium).foregroundStyle(m3.onSurface)
-                Text("\(c.code) · \(c.subcategories.count) sottocategorie · \(c.activeFields.count) campi").font(.m3BodySmall).foregroundStyle(m3.onSurfaceVariant)
+                Text("\(c.code) · \(counted(c.subcategories.count, "sottocategoria", "sottocategorie")) · \(counted(c.activeFields.count, "campo", "campi"))").font(.m3BodySmall).foregroundStyle(m3.onSurfaceVariant)
             }
             Spacer()
             Text("\(n)").font(.m3LabelLarge).foregroundStyle(m3.onSurfaceVariant)
@@ -76,9 +76,9 @@ struct DeleteCategorySheet: View {
                             ForEach(model.data.categories.filter { $0.id != category.id }) { c in
                                 Button("Sposta in \(c.name)", systemImage: c.icon) { delete(moving: c.id) }
                             }
-                        } header: { Text("Ha \(n) pezzi") } footer: { Text("I pezzi spostati tengono il codice; i campi che lì non esistono si archiviano. Le serie passano nella nuova categoria se le usa.") }
+                        } header: { Text("Ha \(pieces(n))") } footer: { Text("I pezzi spostati tengono il codice; i campi che lì non esistono si archiviano. Le serie passano nella nuova categoria se le usa.") }
                     }
-                    Section { Button(n == 0 ? "Elimina la categoria" : "Elimina categoria e \(n) pezzi", systemImage: "trash", role: .destructive) { if n == 0 { delete(moving: nil) } else { confirm = true } } }
+                    Section { Button(n == 0 ? "Elimina la categoria" : "Elimina categoria e \(pieces(n))", systemImage: "trash", role: .destructive) { if n == 0 { delete(moving: nil) } else { confirm = true } } }
                 }
                 .listRowBackground(m3.surfaceContainerLow)
             }
@@ -86,7 +86,7 @@ struct DeleteCategorySheet: View {
             .navigationTitle("Elimina «\(category.name)»")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } } }
-            .confirmationDialog("Eliminare anche \(n) pezzi?", isPresented: $confirm, titleVisibility: .visible) { Button("Elimina tutto", role: .destructive) { delete(moving: nil) } }
+            .confirmationDialog("Eliminare anche \(pieces(n))?", isPresented: $confirm, titleVisibility: .visible) { Button("Elimina tutto", role: .destructive) { delete(moving: nil) } }
         }
         .presentationDetents([.medium, .large])
     }

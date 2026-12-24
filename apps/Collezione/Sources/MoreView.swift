@@ -60,7 +60,7 @@ struct MoreView: View {
             Button("JSON da file, appunti o testo", systemImage: "square.and.arrow.down") { model.sheet = .importer("") }
             if let r = model.lastImport {
                 Button(role: .destructive) { undo = true } label: {
-                    Label { VStack(alignment: .leading) { Text("Annulla ultimo import"); Text("\(r.date.formatted(date: .abbreviated, time: .shortened)) · \(r.added.count) aggiunti, \(r.updated.count) aggiornati").font(.m3BodySmall).foregroundStyle(m3.onSurfaceVariant) } } icon: { Image(systemName: "arrow.uturn.backward") }
+                    Label { VStack(alignment: .leading) { Text("Annulla ultimo import"); Text("\(r.date.formatted(date: .abbreviated, time: .shortened)) · \(counted(r.added.count, "aggiunto", "aggiunti")), \(counted(r.updated.count, "aggiornato", "aggiornati"))").font(.m3BodySmall).foregroundStyle(m3.onSurfaceVariant) } } icon: { Image(systemName: "arrow.uturn.backward") }
                 }
             }
         }
@@ -73,7 +73,7 @@ struct MoreView: View {
             if enrichment.isRunning {
                 HStack { ExpressiveLoader(size: 22); Text("\(enrichment.done) di \(enrichment.total)"); Spacer(); Button("Ferma") { enrichment.stop() }.buttonStyle(.borderless) }
             } else if n > 0 {
-                Button("Completa \(n) pezzi adesso", systemImage: "wand.and.stars") { enrichment.add(enrichment.waiting) }
+                Button("Completa \(pieces(n)) adesso", systemImage: "wand.and.stars") { enrichment.add(enrichment.waiting) }
             }
         } header: { Text("Ricerca online") } footer: { Text("Riempie solo quello che è vuoto, non sovrascrive niente.") }
     }

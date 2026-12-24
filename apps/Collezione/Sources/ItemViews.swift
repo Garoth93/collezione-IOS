@@ -94,6 +94,8 @@ struct ItemRow: View {
     @Environment(\.m3) private var m3
     let item: Item
     let category: Category?
+    /// Shows "Comprato", for the wishes.
+    var onBuy: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 14) {
@@ -111,13 +113,21 @@ struct ItemRow: View {
                 if let v = item.estimatedValue { Text(Fmt.euro(v)).font(.m3LabelLarge).foregroundStyle(m3.onSurface).monospacedDigit() }
                 if item.quantity > 1 { Text("×\(item.quantity)").font(.m3LabelMedium).foregroundStyle(m3.onSurfaceVariant) }
                 ItemBadges(item: item)
+                if let onBuy {
+                    Button(action: onBuy) {
+                        Label("Comprato", systemImage: "cart.fill").font(.m3LabelMedium).foregroundStyle(m3.onPrimary)
+                            .padding(.horizontal, 12).frame(height: 36).background(m3.primary, in: Capsule())
+                    }
+                    .buttonStyle(SquashStyle())
+                }
             }
+            .fixedSize()
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(m3.surfaceContainerLow, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: onBuy == nil ? .combine : .contain)
     }
 }
 

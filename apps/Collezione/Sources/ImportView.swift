@@ -134,7 +134,7 @@ struct ImportView: View {
             .safeAreaInset(edge: .bottom) { confirmBar(plan, r) }
             .sheet(item: $editing) { e in rowEditor(e, r).environment(\.m3, m3) }
             .confirmationDialog("Sostituire tutta la collezione?", isPresented: $confirmReplace, titleVisibility: .visible) {
-                Button("Sostituisci \(base.items.count) pezzi con \(r.data.items.count)", role: .destructive) { commit(plan, r) }
+                Button("Sostituisci \(pieces(base.items.count)) con \(r.data.items.count)", role: .destructive) { commit(plan, r) }
             } message: { Text("Prima salvo una copia automatica sul telefono. Puoi anche annullare l'import dopo.") }
         } else {
             ExpressiveLoader(size: 56, contained: true).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -154,7 +154,7 @@ struct ImportView: View {
         switch (p.mode, p.draft.isExport) {
         case (.add, false): return "Aggiunge i pezzi nuovi a quelli che hai. I codici li assegna l'app."
         case (.add, true): return "È un export di Collezione: aggiunge i pezzi con i loro codici originali."
-        case (.replace, false): return "Toglie i \(base.items.count) pezzi che hai e mette questi. Categorie e impostazioni restano."
+        case (.replace, false): return "Toglie quello che hai (\(pieces(base.items.count))) e mette questi. Categorie e impostazioni restano."
         case (.replace, true): return "Ripristina l'export: categorie, campi, pezzi e codici tornano come erano."
         }
     }
@@ -201,7 +201,7 @@ struct ImportView: View {
                     HStack(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(u.question).font(.m3TitleSmall)
-                            Text([u.context, u.count == 1 ? "1 pezzo" : "\(u.count) pezzi"].filter { !$0.isEmpty }.joined(separator: " · ")).font(.m3BodySmall).opacity(0.75)
+                            Text([u.context, pieces(u.count)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.m3BodySmall).opacity(0.75)
                         }
                         Spacer(minLength: 6)
                         Menu {
@@ -318,7 +318,7 @@ struct ImportView: View {
     private func confirmBar(_ plan: ImportPlan, _ r: ImportResult) -> some View {
         let n = r.added.count + r.updated.count
         return VStack(spacing: 6) {
-            if r.pendingCount > 0 { Text("Prima decidi i nomi che non conosco (\(r.pendingCount) pezzi in attesa).").font(.m3BodySmall).foregroundStyle(m3.onSurfaceVariant) } else if r.errorCount > 0 { Text("Le \(r.errorCount) righe con errori non vengono importate.").font(.m3BodySmall).foregroundStyle(m3.onSurfaceVariant) }
+            if r.pendingCount > 0 { Text("Prima decidi i nomi che non conosco (\(pieces(r.pendingCount)) in attesa).").font(.m3BodySmall).foregroundStyle(m3.onSurfaceVariant) } else if r.errorCount > 0 { Text("Righe con errori, non importate: \(r.errorCount).").font(.m3BodySmall).foregroundStyle(m3.onSurfaceVariant) }
             PillButton(title: writing ? "Salvo…" : n == 0 ? "Niente da importare" : "Importa \(n)", icon: "square.and.arrow.down.fill", tones: plan.mode == .replace ? m3.errorTones : m3.primaryTones, height: 58) {
                 if plan.mode == .replace { confirmReplace = true } else { commit(plan, r) }
             }
@@ -326,7 +326,7 @@ struct ImportView: View {
             .opacity(n == 0 || r.pendingCount > 0 || writing ? 0.5 : 1)
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
-        .background(m3.surface.opacity(0.95))
+        .background(m3.surface)
     }
 
     private func commit(_ plan: ImportPlan, _ r: ImportResult) {

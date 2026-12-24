@@ -2,12 +2,13 @@ name: screenshots
 
 # Opens the Debug app in the Simulator on synthetic data (Demo.swift), one
 # screen at a time, and uploads the pictures. Fails if the app crashes.
+# Start it by hand after interface changes: macOS runners are scarce.
 
 on:
   workflow_dispatch:
   push:
     branches: ["claude/**"]
-    paths: ["apps/Collezione/**", ".github/workflows/screenshots.yml"]
+    paths: ["apps/Collezione/Sources/Demo.swift", ".github/workflows/screenshots.yml"]
 
 concurrency:
   group: screenshots-${{ github.ref }}
@@ -47,7 +48,7 @@ jobs:
             if ! ps -p "$pid" > /dev/null; then echo "::error::crash on $s"; bad=1; fi
             sips -Z 1100 -s format jpeg -s formatOptions 70 "shots/$s.png" --out "shots/$s.jpg" > /dev/null; rm "shots/$s.png"
           done
-          cp ~/Library/Logs/DiagnosticReports/Collezione* shots/ 2>/dev/null
+          cp ~/Library/Logs/DiagnosticReports/Collezione* shots/ 2>/dev/null || true
           ls -la shots; exit $bad
       - uses: actions/upload-artifact@v4
         if: always()

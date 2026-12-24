@@ -166,7 +166,7 @@ final class EnrichmentService {
         if stoppedOffline {
             AppModel.shared.show("Ricerca copertine ferma: niente rete", icon: "wifi.slash", style: .info)
         } else if total > 0 {
-            AppModel.shared.show("Completati \(found) pezzi su \(total)", icon: "sparkles")
+            AppModel.shared.show("Pezzi completati: \(found) su \(total)", icon: "sparkles")
         }
         queue = []
         total = 0

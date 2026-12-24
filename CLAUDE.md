@@ -44,7 +44,7 @@ Tutte gratuite e senza chiave. Google Books è escluso: senza chiave la quota è
 
 ## CI
 
-- `screenshots.yml`: apre la build Debug nel simulatore con dati finti (`Demo.swift`) e carica le immagini; fallisce se una schermata va in crash.
+- `screenshots.yml` (a mano, o se cambia `Demo.swift`): apre la build Debug nel simulatore con dati finti (`Demo.swift`) e carica le immagini; fallisce se una schermata va in crash.
 - `test-linux.yml` e `build-simulator.yml` a ogni push; `build-ipa.yml` e `testflight.yml` su `main` e `claude/**`.
 - Runner `macos-26`, Xcode 26.6. Numero di build = numero del run. `MARKETING_VERSION` si alza a mano.
 - Test in locale: `docker run --rm -v "$PWD":/src -w /src swift:6.0-noble swift test --package-path packages/CollezioneCore`

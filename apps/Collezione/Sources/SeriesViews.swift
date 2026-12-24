@@ -18,7 +18,7 @@ struct SeriesListView: View {
         }.sorted { $0.0.name.localizedStandardCompare($1.0.name) == .orderedAscending }
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ExpressiveHero(overline: "Volumi e buchi", title: "Serie", subtitle: all.isEmpty ? nil : "\(all.filter(\.1.isComplete).count) complete su \(all.count)", seedShape: .clover8)
+                ExpressiveHero(overline: "Volumi e buchi", title: "Serie", subtitle: all.isEmpty ? nil : "\(counted(all.filter(\.1.isComplete).count, "completa", "complete")) su \(all.count)", seedShape: .clover8)
                 if all.isEmpty {
                     EmptyStateView(icon: "books.vertical.fill", title: "Nessuna serie", message: "Nascono da sole quando aggiungi un volume, oppure tutte insieme con la raffica.")
                 } else {
@@ -256,7 +256,7 @@ struct SeriesDetailView: View {
         let template = t
         var n = 0
         model.mutate { n = $0.addVolumes(p.missing, template: template).added.count }
-        model.show("\(n) volumi nei desideri", icon: "heart.fill")
+        model.show("\(counted(n, "volume", "volumi")) nei desideri", icon: "heart.fill")
     }
 }
 
@@ -413,7 +413,7 @@ struct BulkVolumesView: View {
         model.choice = CategoryChoice(categoryID: categoryID, subcategoryID: sub)
         if model.data.settings.autoEnrich { EnrichmentService.shared.add(added.map(\.id)) }
         Haptics.success()
-        model.show("Aggiunti \(added.count) volumi", icon: "square.stack.3d.up.fill")
+        model.show(added.count == 1 ? "Aggiunto 1 volume" : "Aggiunti \(added.count) volumi", icon: "square.stack.3d.up.fill")
         dismiss()
     }
 }

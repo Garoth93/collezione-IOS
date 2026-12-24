@@ -15,7 +15,7 @@ struct CollectionView: View {
         let list = Query.run(model.filter, sort: ItemSort(rawValue: sort) ?? .added, ascending: ascending, in: model.data)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                ExpressiveHero(overline: "La mia", title: "Collezione", subtitle: owned.isEmpty ? nil : "\(owned.reduce(0) { $0 + $1.quantity }) pezzi")
+                ExpressiveHero(overline: "La mia", title: "Collezione", subtitle: owned.isEmpty ? nil : pieces(owned.reduce(0) { $0 + $1.quantity }))
                 if enrichment.isRunning { progress }
                 if !owned.isEmpty {
                     categories(owned)
@@ -88,7 +88,7 @@ struct CollectionView: View {
             .padding(.horizontal, 18).frame(height: 52)
             .background(m3.surfaceContainerHigh, in: Capsule())
             HStack(spacing: 8) {
-                Text("\(count) titoli").font(.m3LabelLarge).foregroundStyle(m3.onSurfaceVariant)
+                Text(counted(count, "titolo", "titoli")).font(.m3LabelLarge).foregroundStyle(m3.onSurfaceVariant)
                 Spacer()
                 Chip(title: model.filter.activeCount == 0 ? "Filtri" : "Filtri \(model.filter.activeCount)", icon: "line.3.horizontal.decrease", selected: model.filter.activeCount > 0) { showFilter = true }
                 SortMenu(sort: $sort, ascending: $ascending)

@@ -294,7 +294,7 @@ final class AppModel {
         lastImport = record
         Task.detached(priority: .utility) { try? JSONFileStore<ImportRecord>(url: AppFiles.lastImport, compact: true).save(record) }
         Haptics.success()
-        show("Import fatto: \(result.added.count) nuovi, \(result.updated.count) aggiornati", icon: "square.and.arrow.down.fill")
+        show("Import fatto: \(counted(result.added.count, "nuovo", "nuovi")), \(counted(result.updated.count, "aggiornato", "aggiornati"))", icon: "square.and.arrow.down.fill")
         if data.settings.autoEnrich { EnrichmentService.shared.add(result.added + result.updated) }
         return true
     }
@@ -320,7 +320,7 @@ final class AppModel {
         try? FileManager.default.removeItem(at: AppFiles.lastImport)
         path = []
         refreshSafetyCopies()
-        show("Backup ripristinato: \(new.items.count) pezzi", icon: "arrow.counterclockwise.circle.fill")
+        show("Backup ripristinato: \(pieces(new.items.count))", icon: "arrow.counterclockwise.circle.fill")
     }
 
     // MARK: Automatic copies on the phone

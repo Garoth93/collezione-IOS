@@ -2,6 +2,10 @@ import SwiftUI
 import UniformTypeIdentifiers
 import CollezioneCore
 
+/// "1 pezzo", "3 pezzi".
+func counted(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
+func pieces(_ n: Int) -> String { counted(n, "pezzo", "pezzi") }
+
 // MARK: - Surfaces
 
 /// Material 3 card: tonal surface, large continuous corners.

@@ -33,7 +33,7 @@ struct ScanView: View {
             .overlay(alignment: .topTrailing) {
                 Button("Fine") { dismiss() }.font(.headline).foregroundStyle(.white).padding(.horizontal, 18).frame(height: 44).glassEffect(.regular.interactive(), in: Capsule()).padding(16)
             }
-            .onAppear { if model.startCategory?.features.barcode != true, let f = usable.first { model.choice = CategoryChoice(categoryID: f.id) } }
+            .onAppear { if !usable.contains(where: { $0.id == model.choice.categoryID }), let f = usable.first { model.choice = CategoryChoice(categoryID: f.id) } }
             .onDisappear { task?.cancel() }
             .sheet(item: Binding(get: { editing.map(DraftBox.init) }, set: { editing = $0?.draft }), onDismiss: next) { ItemEditorView(draft: $0.draft, isNew: true).environment(\.m3, m3) }
             .sheet(item: $buying, onDismiss: next) { BuySheet(item: $0).environment(\.m3, m3) }

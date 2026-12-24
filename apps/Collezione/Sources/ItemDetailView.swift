@@ -432,7 +432,7 @@ struct WishesView: View {
         let cost = wishes.reduce(0) { $0 + ($1.estimatedValue ?? $1.purchasePrice ?? 0) }
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                ExpressiveHero(overline: "Lista", title: "Desideri", subtitle: wishes.isEmpty ? nil : "\(wishes.count) pezzi" + (cost > 0 ? " · circa \(Fmt.euro(cost))" : ""), seedShape: .flower)
+                ExpressiveHero(overline: "Lista", title: "Desideri", subtitle: wishes.isEmpty ? nil : pieces(wishes.count) + (cost > 0 ? " · circa \(Fmt.euro(cost))" : ""), seedShape: .flower)
                 let cats = model.data.categories.filter { c in wishes.contains { $0.categoryID == c.id } }
                 if cats.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -446,15 +446,7 @@ struct WishesView: View {
                 LazyVStack(spacing: 8) {
                     ForEach(shown) { it in
                         NavigationLink(value: Route.item(it.id)) {
-                            ItemRow(item: it, category: model.data.category(it.categoryID))
-                                .overlay(alignment: .bottomTrailing) {
-                                    Button { buying = it } label: {
-                                        Label("Comprato", systemImage: "cart.fill").font(.m3LabelMedium).foregroundStyle(m3.onPrimary)
-                                            .padding(.horizontal, 12).frame(height: 34).background(m3.primary, in: Capsule())
-                                    }
-                                    .buttonStyle(SquashStyle())
-                                    .padding(10)
-                                }
+                            ItemRow(item: it, category: model.data.category(it.categoryID), onBuy: { buying = it })
                         }
                         .buttonStyle(.plain)
                     }
