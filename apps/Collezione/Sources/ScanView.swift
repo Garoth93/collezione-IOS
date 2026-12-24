@@ -126,17 +126,18 @@ struct ScanView: View {
             }
             .frame(width: 78, height: 110).clipShape(RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 4) {
-                Text(d.item.title.isEmpty ? Volumes.title(d.series, d.item.volume) : d.item.title).font(.m3TitleMedium).lineLimit(3)
+                Text(nameless(d) ? "Volume \(d.item.volume.map(String.init) ?? "?")" : d.item.title.isEmpty ? Volumes.title(d.series, d.item.volume) : d.item.title).font(.m3TitleMedium).lineLimit(3)
                 Text(ItemInfo.subtitle(d.item, model.data.category(d.item.categoryID))).font(.m3BodySmall).foregroundStyle(m3.onSurfaceVariant)
                 if d.cover == nil, d.item.photos.isEmpty { Text("Copertina non trovata").font(.m3BodySmall).foregroundStyle(m3.outline) }
             }
         }
+        if nameless(d) { NoteCard(icon: "pencil", text: "La fonte conosce il volume ma non il nome della serie: scrivilo tu.", tones: m3.warningTones) }
         HStack(spacing: 10) {
-            PillButton(title: "Aggiungi", icon: "plus", tones: m3.primaryTones, height: 52) { add(d) }
-            PillButton(title: "Modifica", icon: "pencil", tones: m3.primaryTones, filled: false, height: 52) { editing = d }
+            if !nameless(d) { PillButton(title: "Aggiungi", icon: "plus", tones: m3.primaryTones, height: 52) { add(d) } }
+            PillButton(title: nameless(d) ? "Completa" : "Modifica", icon: "pencil", tones: m3.primaryTones, filled: false, height: 52) { editing = d }
         }
         HStack {
-            Button("Nei desideri") { var w = d; w.item.status = .wish; add(w) }
+            if !nameless(d) { Button("Nei desideri") { var w = d; w.item.status = .wish; add(w) } }
             Spacer()
             Button("Scarta", action: next)
         }
@@ -154,6 +155,8 @@ struct ScanView: View {
     }
 
     // MARK: Logic
+
+    private func nameless(_ d: ItemDraft) -> Bool { d.item.title.isEmpty && d.series.isEmpty }
 
     private func next() { issue = ""; phase = .ready }
 
@@ -209,7 +212,7 @@ struct ScanView: View {
             let same = Duplicates.find(it, in: work).first
             it.seriesID = nil
             let draft = ItemDraft(item: it, series: s?.name ?? "", seriesTotal: s?.total, cover: r.cover)
-            if fast, same == nil { add(draft) } else {
+            if fast, same == nil, !nameless(draft) { add(draft) } else {
                 if same != nil { Haptics.warning() }
                 phase = .found(draft, same: same)
             }

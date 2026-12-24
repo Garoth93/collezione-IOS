@@ -496,6 +496,11 @@ public enum Search {
 
     /// 0…1, shared letter pairs: suggests which existing value is meant.
     public static func similarity(_ a: String, _ b: String) -> Double {
+        let x = key(a), y = key(b), (s, l) = x.count < y.count ? (x, y) : (y, x)
+        return s.count >= 3 && l.contains(s) ? max(letterPairs(a, b), 0.75) : letterPairs(a, b)
+    }
+
+    static func letterPairs(_ a: String, _ b: String) -> Double {
         let x = Array(key(a)), y = Array(key(b))
         if x == y { return 1 }
         guard x.count > 1, y.count > 1 else { return 0 }
@@ -506,9 +511,7 @@ public enum Search {
             let p = String(y[i...(i + 1)])
             if let n = pairs[p], n > 0 { pairs[p] = n - 1; hit += 1 }
         }
-        let dice = 2 * Double(hit) / Double(x.count + y.count - 2)
-        let (s, l) = x.count < y.count ? (String(x), String(y)) : (String(y), String(x))
-        return s.count >= 3 && l.contains(s) ? max(dice, 0.75) : dice
+        return 2 * Double(hit) / Double(x.count + y.count - 2)
     }
 }
 

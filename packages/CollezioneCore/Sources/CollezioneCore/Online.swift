@@ -600,13 +600,32 @@ public enum Enrichment {
         if let v = q.volume, r.volume != v { return 0 }
         if !q.number.isEmpty, let n = r.values[.number], OnlineQuery.plain(n).lowercased() != q.plainNumber.lowercased(),
            Search.key(OnlineSource.englishSetCode(n)) != Search.key(OnlineSource.englishSetCode(q.number)) { return 0 }
-        var s = q.text.isEmpty ? 0.7 : max(Search.similarity(q.text, r.title), q.volume == nil ? 0 : Search.similarity(q.text, r.series ?? ""))
-        if !q.set.isEmpty, let set = r.values[.set] {
+        var s = q.text.isEmpty ? (q.number.isEmpty || r.values[.number] == nil ? 0.7 : 0.9)
+            : max(sameTitle(q.text, r.title), q.volume == nil ? 0 : sameTitle(q.text, r.series ?? ""))
+        // A set code ("LEA", "1") can't be compared with the set name.
+        let isCode = q.set.count <= 5 && !q.set.contains(" ")
+        if !q.set.isEmpty, !isCode, let set = r.values[.set] {
             let m = Search.similarity(q.set, set)
             if m < 0.35 { return 0 }
             s = s * 0.8 + m * 0.2
         }
         return s
+    }
+
+    /// Stricter than a search: a subtitle is fine, a different number or an
+    /// extra word is another work ("Final Fantasy X-2", "Absolute Watchmen").
+    static func sameTitle(_ asked: String, _ found: String) -> Double {
+        func clean(_ s: String) -> String { Search.normalize(s.replacingOccurrences(of: #"[(\[][^)\]]*[)\]]"#, with: " ", options: .regularExpression)) }
+        let a = clean(asked), b = clean(found)
+        if Search.key(a) == Search.key(b), !Search.key(a).isEmpty { return 1 }
+        func numbers(_ s: String) -> [String] {
+            let roman = ["i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9", "x": "10", "xi": "11", "xii": "12", "xiii": "13", "xiv": "14", "xv": "15", "xvi": "16"]
+            return s.split { !$0.isLetter && !$0.isNumber }.map(String.init).compactMap { roman[$0] ?? ($0.allSatisfy(\.isNumber) ? $0 : nil) }.sorted()
+        }
+        guard numbers(a) == numbers(b) else { return 0 }
+        let (short, long) = a.count < b.count ? (a, b) : (b, a)
+        if short.count >= 3, long.hasPrefix(short), [":", " -", " –", " /", ","].contains(where: { long.dropFirst(short.count).hasPrefix($0) }) { return 0.85 }
+        return Search.letterPairs(a, b)
     }
 
     /// Best sure result, nil when none is sure or when several different
@@ -630,7 +649,10 @@ public enum Enrichment {
             if it.volume == nil { it.volume = r.volume }
         }
         if let sid = it.seriesID, let t = r.seriesTotal, let i = data.series.firstIndex(where: { $0.id == sid }), data.series[i].total == nil { data.series[i].total = t }
-        if it.title.trimmingCharacters(in: .whitespaces).isEmpty { it.title = r.isSeriesRecord ? Volumes.title(r.title, it.volume) : r.title }
+        // "Volume 6" alone, with no series, is not a title: better left to complete.
+        let nameless = r.series == nil && r.volume != nil && r.title == r.volume.map { "Volume \($0)" }
+        if nameless, c?.features.series == true, it.volume == nil { it.volume = r.volume }
+        if !nameless, it.title.trimmingCharacters(in: .whitespaces).isEmpty { it.title = r.isSeriesRecord ? Volumes.title(r.title, it.volume) : r.title }
         if it.barcode.isEmpty, !r.barcode.isEmpty, c?.features.barcode == true { it.barcode = r.barcode }
         for f in c?.activeFields(for: it.subcategoryID) ?? [] where it.values[f.id]?.isEmpty ?? true {
             if let k = f.onlineKey.flatMap(OnlineKey.init(rawValue:)), let v = r.values[k], let p = f.parse(v) { it.values[f.id] = p }

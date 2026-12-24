@@ -234,4 +234,24 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(p.evaluate(on: d).duplicateCount, 273)
         XCTAssertLessThan(Date().timeIntervalSince(start), 4)
     }
+
+    func testAutomaticMatchIsStrict() {
+        XCTAssertEqual(Enrichment.sameTitle("Final Fantasy X", "Final Fantasy X (video game)"), 1)
+        XCTAssertEqual(Enrichment.sameTitle("Final Fantasy X", "Final Fantasy X-2"), 0)
+        XCTAssertEqual(Enrichment.sameTitle("Final Fantasy X", "Final Fantasy 10"), 0.85, accuracy: 0.15)
+        XCTAssertGreaterThan(Enrichment.sameTitle("Death Stranding", "Death Stranding: Director's Cut"), 0.8)
+        XCTAssertLessThan(Enrichment.sameTitle("Watchmen", "Absolute Watchmen"), 0.72)
+    }
+
+    func testVolumeWithoutSeriesGivesNoTitle() {
+        var d = CollectionData.initial()
+        let q = OnlineQuery(barcode: "9788834906286")
+        let json = #"{"briefRecords":[{"codiceIdentificativo":"IT\\ICCU\\TO1\\0035208","isbn":"978-88-349-0628-6","titolo":"6 / Autore TEST","pubblicazione":"Milano : BD, [2021]"}]}"#
+        let r = OnlineSource.sbn.parse(Data(json.utf8), query: q)
+        XCTAssertEqual(r.first?.volume, 6)
+        let c = d.categories.first { $0.features.series }!
+        let it = Enrichment.fill(d.newItem(categoryID: c.id), with: r[0], in: &d)
+        XCTAssertEqual(it.title, "")
+        XCTAssertEqual(it.volume, 6)
+    }
 }
