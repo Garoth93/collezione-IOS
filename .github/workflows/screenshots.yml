@@ -1,0 +1,54 @@
+name: screenshots
+
+# Opens the Debug app in the Simulator on synthetic data (Demo.swift), one
+# screen at a time, and uploads the pictures. Fails if the app crashes.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["apps/Collezione/**", ".github/workflows/screenshots.yml"]
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-xcode
+        with:
+          xcode-version: "26.6"
+          app: Collezione
+      - name: Build
+        working-directory: apps/Collezione
+        run: |
+          set -euo pipefail
+          xcodebuild build -project Collezione.xcodeproj -scheme Collezione -configuration Debug \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+      - name: Screenshots
+        run: |
+          set -uo pipefail
+          APP=apps/Collezione/build/DerivedData/Build/Products/Debug-iphonesimulator/Collezione.app
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) for x in d[k] if 'iPhone 17' in x['name'] and 'iOS' in k][-1])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl status_bar "$ID" override --time 9:41
+          xcrun simctl install "$ID" "$APP"
+          xcrun simctl privacy "$ID" grant camera com.garoth93.collezione || true
+          mkdir -p shots; bad=0; first=1
+          for s in home list dark item series volumes wishes stats statsdark more editor bulk scan search prompt import category categories field filter; do
+            pid=$(xcrun simctl launch --terminate-running-process "$ID" com.garoth93.collezione -demo $s -AppleLanguages "(it)" | awk '{print $2}')
+            sleep $([ $first = 1 ] && echo 25 || echo 6); first=0
+            xcrun simctl io "$ID" screenshot --type=png "shots/$s.png"
+            if ! ps -p "$pid" > /dev/null; then echo "::error::crash on $s"; bad=1; fi
+            sips -Z 1100 -s format jpeg -s formatOptions 70 "shots/$s.png" --out "shots/$s.jpg" > /dev/null; rm "shots/$s.png"
+          done
+          cp ~/Library/Logs/DiagnosticReports/Collezione* shots/ 2>/dev/null
+          ls -la shots; exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: shots, retention-days: 7 }

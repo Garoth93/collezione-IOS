@@ -148,6 +148,9 @@ final class AppModel {
                 : "Il file dei dati non era leggibile: è stata ripristinata la copia precedente."
         }
         isLoaded = true
+        #if DEBUG
+        if Demo.screen != nil { return Demo.start(self) }
+        #endif
         refreshSafetyCopies()
         cleanupOrphanPhotos()
         Reminders.sync(data)

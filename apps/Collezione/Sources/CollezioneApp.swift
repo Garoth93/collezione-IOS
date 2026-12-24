@@ -60,9 +60,17 @@ private struct ThemedRoot: View {
         }
     }
 
+    @ViewBuilder private var root: some View {
+        #if DEBUG
+        RootView().modifier(DemoCover())
+        #else
+        RootView()
+        #endif
+    }
+
     var body: some View {
         let theme = M3Theme(seed: model.seedColor, dark: scheme == .dark)
-        RootView()
+        root
             .environment(\.m3, theme)
             .tint(theme.primary)
             .fontDesign(.rounded)
