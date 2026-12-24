@@ -88,7 +88,7 @@ struct DemoCover: ViewModifier {
             case "category": CategoryEditorView(category: c)
             case "categories": NavigationStack { CategoriesView() }
             case "field": FieldEditor(field: c.fields[0], category: c, hasData: true) { _ in }
-            case "filter": FilterView()
+            case "filter": FilterView(filter: .constant(model.filter))
             default: content
             }
         } else { content }
