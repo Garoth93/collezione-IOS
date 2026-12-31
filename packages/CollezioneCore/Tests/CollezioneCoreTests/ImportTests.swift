@@ -274,6 +274,18 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(plan.evaluate(on: d).data.items[0].photos, ["mia.jpg"])
         plan.draft.rows[0].action = .update
         XCTAssertEqual(plan.evaluate(on: d).data.items[0].photos, ["mia.jpg", "b.jpg"])
+        // "Solo la foto": new cover first, nothing else touched.
+        d.items[0].quantity = 3
+        d.items[0].location = "Scaffale TEST"
+        plan.draft.rows[0].action = .photo
+        let r = plan.evaluate(on: d)
+        var expected = d.items[0]
+        expected.photos = ["b.jpg", "mia.jpg"]
+        expected.updatedAt = r.data.items[0].updatedAt
+        XCTAssertEqual(r.data.items[0], expected)
+        XCTAssertEqual(r.updated, [d.items[0].id])
+        plan.draft.rows[0].crop = nil
+        XCTAssertTrue(plan.evaluate(on: d).updated.isEmpty)
     }
 
     func testPromptAsksForBoxesOnlyIfWanted() {

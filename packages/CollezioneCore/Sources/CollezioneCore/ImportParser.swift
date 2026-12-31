@@ -106,11 +106,12 @@ public struct ImportRow: Equatable, Identifiable, Sendable {
 }
 
 public enum DuplicateAction: String, CaseIterable, Sendable {
-    case skip, update, sum, create
+    case skip, photo, update, sum, create
 
     public var title: String {
         switch self {
         case .skip: return "Salta"
+        case .photo: return "Solo la foto"
         case .update: return "Aggiorna"
         case .sum: return "Somma quantità"
         case .create: return "Crea comunque"

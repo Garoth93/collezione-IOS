@@ -237,6 +237,18 @@ final class AppModel {
         show(ids.count == 1 ? "Pezzo eliminato" : "\(ids.count) pezzi eliminati", icon: "trash.fill", style: .info)
     }
 
+    /// Many pieces at once: a copy to go back to is saved first.
+    func deleteMany(_ ids: Set<UUID>) async -> Bool {
+        if ids.count > 1 {
+            guard await makeSafetyCopy() else {
+                errorMessage = "Non riesco a salvare la copia automatica, quindi non ho eliminato niente."
+                return false
+            }
+        }
+        delete(ids)
+        return true
+    }
+
     func duplicate(_ item: Item) {
         let copy = data.duplicated(item)
         var saved = copy

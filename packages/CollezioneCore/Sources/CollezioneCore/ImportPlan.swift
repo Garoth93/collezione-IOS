@@ -287,6 +287,13 @@ public struct ImportPlan: Sendable {
                 if becomesOwned, action == .update { e.warnings.append("Era nei desideri: passa in collezione.") }
                 switch action {
                 case .skip: return e
+                case .photo:
+                    // The new cover goes first; everything else stays as it is.
+                    let new = item.photos.filter { !m.photos.contains($0) }
+                    if new.isEmpty { return e }
+                    var p = m
+                    p.photos = new + m.photos
+                    change(p)
                 case .update: change(merge(item, over: m, raw: r))
                 case .sum:
                     var s = m

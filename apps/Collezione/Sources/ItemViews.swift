@@ -136,6 +136,9 @@ struct ItemsView: View {
     @Environment(AppModel.self) private var model
     let items: [Item]
     let grid: Bool
+    /// Not nil while choosing several pieces.
+    var selection: Binding<Set<UUID>?>?
+    @Environment(\.m3) private var m3
     @State private var deleting: Item?
 
     var body: some View {
@@ -156,10 +159,31 @@ struct ItemsView: View {
         } message: { Text("Il codice non verrà riusato.") }
     }
 
-    private func link<V: View>(_ it: Item, @ViewBuilder _ label: () -> V) -> some View {
+    @ViewBuilder private func link<V: View>(_ it: Item, @ViewBuilder _ label: () -> V) -> some View {
+        if let selection, let chosen = selection.wrappedValue {
+            let on = chosen.contains(it.id)
+            Button {
+                Haptics.selection()
+                selection.wrappedValue = on ? chosen.subtracting([it.id]) : chosen.union([it.id])
+            } label: {
+                label()
+                    .opacity(on ? 1 : 0.7)
+                    .overlay(alignment: .topLeading) {
+                        Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 24, weight: .bold))
+                            .symbolRenderingMode(.palette).foregroundStyle(on ? m3.onPrimary : m3.outline, on ? m3.primary : m3.surface)
+                            .background(on ? m3.primary : m3.surface, in: Circle()).padding(6)
+                    }
+            }
+            .buttonStyle(SquashStyle())
+            .accessibilityAddTraits(on ? .isSelected : [])
+        } else { open(it, label) }
+    }
+
+    private func open<V: View>(_ it: Item, @ViewBuilder _ label: () -> V) -> some View {
         NavigationLink(value: Route.item(it.id), label: label)
             .buttonStyle(SquashStyle())
             .contextMenu {
+                if let selection { Button("Seleziona", systemImage: "checkmark.circle") { selection.wrappedValue = [it.id] } }
                 Button("Modifica", systemImage: "pencil") { model.sheet = .editor(ItemDraft(item: it, series: model.data.series(it.seriesID)?.name ?? "")) }
                 Button("Duplica", systemImage: "plus.square.on.square") { model.duplicate(it) }
                 if it.status == .owned { Button("Aggiungi una copia (×\(it.quantity + 1))", systemImage: "plus") { model.update(it.id) { $0.quantity += 1 } } }

@@ -325,6 +325,7 @@ struct ImportView: View {
                         }
                     }
                 }
+                if plan.draft.photosNeeded > 0 { Text("«Solo la foto» mette il ritaglio come copertina dei pezzi che hai già e non cambia altro.").font(.m3BodySmall) }
                 Text(plan.defaultAction == nil ? "Se non scegli: quelli che hai già si saltano, i ripetuti nel file si sommano. Puoi cambiare riga per riga." : "Vale per tutti; puoi cambiare riga per riga.").font(.m3BodySmall).foregroundStyle(m3.onSurfaceVariant)
             }
         }

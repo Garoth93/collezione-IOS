@@ -38,6 +38,7 @@ enum Demo {
         let d = model.data
         let game = d.items[0]
         switch screen {
+        case "selectlist": model.updateSettings { $0.gridView = false }
         case "list": model.updateSettings { $0.gridView = false }
         case "dark": model.updateSettings { $0.appearance = .dark }
         case "item": model.open(item: game.id)

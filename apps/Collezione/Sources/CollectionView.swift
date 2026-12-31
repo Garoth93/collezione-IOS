@@ -6,6 +6,9 @@ struct CollectionView: View {
     @Environment(EnrichmentService.self) private var enrichment
     @Environment(\.m3) private var m3
     @State private var showFilter = false
+    @State private var selection: Set<UUID>?
+    @State private var confirmDelete = false
+    @State private var deleting = false
     @AppStorage("sort") private var sort = ItemSort.added.rawValue
     @AppStorage("sortUp") private var ascending = false
 
@@ -13,6 +16,8 @@ struct CollectionView: View {
         @Bindable var model = model
         let owned = model.data.items.filter { $0.status == .owned }
         let list = Query.run(model.filter, sort: ItemSort(rawValue: sort) ?? .added, ascending: ascending, in: model.data)
+        // Only what is on screen can be deleted: a filter also narrows the choice.
+        let chosen = (selection ?? []).intersection(list.map(\.id))
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ExpressiveHero(overline: "La mia", title: "Collezione", subtitle: owned.isEmpty ? nil : pieces(owned.reduce(0) { $0 + $1.quantity }))
@@ -28,7 +33,7 @@ struct CollectionView: View {
                 } else if list.isEmpty {
                     EmptyStateView(icon: "magnifyingglass", title: "Nessun pezzo trovato", message: "Prova a togliere qualche filtro.")
                 } else {
-                    ItemsView(items: list, grid: model.data.settings.gridView)
+                    ItemsView(items: list, grid: model.data.settings.gridView, selection: $selection)
                 }
             }
             .padding(.horizontal, 16)
@@ -38,9 +43,42 @@ struct CollectionView: View {
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top) { Color.clear.frame(height: 0) }
         .overlay(alignment: .bottomTrailing) {
-            FABMenu(icon: "plus", title: "Aggiungi", actions: AppSheet.insertActions(model)).padding(16)
+            if selection == nil { FABMenu(icon: "plus", title: "Aggiungi", actions: AppSheet.insertActions(model)).padding(16) }
         }
+        .safeAreaInset(edge: .bottom) { if selection != nil { selectionBar(chosen, all: Set(list.map(\.id))) } }
+        .toolbar(selection == nil ? .visible : .hidden, for: .tabBar)
+        .confirmationDialog("Eliminare \(pieces(chosen.count))?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Elimina \(pieces(chosen.count))", role: .destructive) { remove(chosen) }
+        } message: { Text(chosen.count > 1 ? "Prima salvo una copia automatica: per tornare indietro vai in Altro › Copie automatiche sul telefono. I codici non verranno riusati." : "Il codice non verrà riusato.") }
+        #if DEBUG
+        .onChange(of: model.isLoaded, initial: true) { _, on in if on, Demo.screen?.hasPrefix("select") == true { selection = Set(list.prefix(2).map(\.id)) } }
+        #endif
         .sheet(isPresented: $showFilter) { FilterView(filter: $model.filter).environment(\.m3, m3) }
+    }
+
+    private func selectionBar(_ chosen: Set<UUID>, all: Set<UUID>) -> some View {
+        VStack(spacing: 10) {
+            HStack {
+                Button("Annulla") { withAnimation(.m3Effects) { selection = nil } }
+                Spacer()
+                Text(counted(chosen.count, "selezionato", "selezionati")).font(.m3TitleSmall).monospacedDigit().foregroundStyle(m3.onSurface)
+                Spacer()
+                Button(chosen == all ? "Nessuno" : "Tutti (\(all.count))") { Haptics.selection(); selection = chosen == all ? [] : all }
+            }
+            .font(.m3LabelLarge)
+            PillButton(title: deleting ? "Elimino…" : chosen.isEmpty ? "Elimina" : "Elimina \(chosen.count)", icon: "trash.fill", tones: m3.errorTones, height: 54) { confirmDelete = true }
+                .disabled(chosen.isEmpty || deleting).opacity(chosen.isEmpty || deleting ? 0.5 : 1)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(m3.surfaceContainer)
+    }
+
+    private func remove(_ ids: Set<UUID>) {
+        deleting = true
+        Task {
+            if await model.deleteMany(ids) { selection = nil }
+            deleting = false
+        }
     }
 
     private var progress: some View {
@@ -91,6 +129,10 @@ struct CollectionView: View {
                 Text(counted(count, "titolo", "titoli")).font(.m3LabelLarge).foregroundStyle(m3.onSurfaceVariant)
                 Spacer()
                 Chip(title: model.filter.activeCount == 0 ? "Filtri" : "Filtri \(model.filter.activeCount)", icon: "line.3.horizontal.decrease", selected: model.filter.activeCount > 0) { showFilter = true }
+                Button { Haptics.selection(); withAnimation(.m3Effects) { selection = selection == nil ? [] : nil } } label: {
+                    Image(systemName: selection == nil ? "checkmark.circle" : "xmark.circle").font(.system(size: 16, weight: .bold)).foregroundStyle(m3.onSurfaceVariant).frame(width: 36, height: 36)
+                }
+                .accessibilityLabel(selection == nil ? "Seleziona più pezzi" : "Esci dalla selezione")
                 SortMenu(sort: $sort, ascending: $ascending)
                 Button { model.updateSettings { $0.gridView.toggle() } } label: {
                     Image(systemName: model.data.settings.gridView ? "list.bullet" : "square.grid.3x3.fill").font(.system(size: 15, weight: .bold))
