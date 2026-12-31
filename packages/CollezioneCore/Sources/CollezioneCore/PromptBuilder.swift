@@ -8,6 +8,8 @@ public struct LotDefaults: Equatable, Sendable {
     public var purchaseDate: Date?
     public var tags: [String] = []
     public var values: [UUID: FieldValue] = [:]
+    /// Asks where each piece is in the photos, so the app can cut it out.
+    public var crops = true
 
     public init() {}
 }
@@ -45,7 +47,7 @@ public enum PromptBuilder {
         - "condizione": una di: \(data.settings.conditions.map(\.name).joined(separator: ", ")); null se non si giudica dalla foto.
         - "note": solo dettagli utili che si vedono (dedica, scatola rovinata…), altrimenti null.
         - "campi": i campi extra della categoria, elencati sotto.
-        - "da_verificare": null se sei sicuro; altrimenti il motivo in poche parole.
+        - "da_verificare": null se sei sicuro; altrimenti il motivo in poche parole.\(defaults.crops ? cropFields : "")
 
         \(cats.count == 1 ? "CATEGORIA" : "CATEGORIE")
 
@@ -64,10 +66,17 @@ public enum PromptBuilder {
         7. Non mettere codici articolo: li assegna l'app.
 
         """
-        if !common.isEmpty { out += "8. Riporta \"comuni\" esattamente come nell'esempio: valgono per tutti i pezzi. In un pezzo ripeti uno di quei campi solo se è chiaramente diverso.\n" }
+        if defaults.crops { out += "8. \"riquadro\" serve all'app per ritagliare la copertina dalla mia foto: mettilo solo se il fronte del pezzo si vede intero, nitido e non coperto da altro. Se si vede solo il dorso, un pezzo tagliato o un angolo, è null. Non allegare immagini e non scriverle nel JSON.\n" }
+        if !common.isEmpty { out += "\(defaults.crops ? 9 : 8). Riporta \"comuni\" esattamente come nell'esempio: valgono per tutti i pezzi. In un pezzo ripeti uno di quei campi solo se è chiaramente diverso.\n" }
         out += "\nRispondi solo con il JSON completo, senza altro testo. Se i pezzi sono tanti non riassumere e non fermarti: servono tutti."
         return out
     }
+
+    private static let cropFields = """
+
+        - "foto": numero della foto in cui il pezzo si vede meglio, nell'ordine in cui te le ho allegate (la prima è 1).
+        - "riquadro": [sinistra, alto, destra, basso] del fronte del pezzo in quella foto, aderente ai bordi, in millesimi della larghezza e dell'altezza (0 = bordo sinistro o alto, 1000 = bordo destro o basso); altrimenti null.
+        """
 
     static func describe(_ c: Category) -> String {
         var s = "\n«\(c.name)»"
@@ -117,6 +126,7 @@ public enum PromptBuilder {
             }
         }
         if !fields.isEmpty { p.append(("campi", "{ " + fields.map { "\(quote($0.0)): \($0.1)" }.joined(separator: ", ") + " }")) }
+        if defaults.crops { p += [("foto", "1"), ("riquadro", doubtful ? "null" : "[120, 80, 410, 520]")] }
         p.append(("da_verificare", doubtful ? quote(c.features.series ? "numero coperto da un altro volume" : "titolo letto solo in parte") : "null"))
         return p
     }

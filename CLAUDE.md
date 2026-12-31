@@ -35,6 +35,7 @@ Container iCloud `iCloud.com.garoth93.backup`, sottocartella `collezione`. Nient
 
 - `AppModel.mutate` è l'unico punto di modifica (mai leggere `data` dentro la closure).
 - `ItemDraft`: un pezzo non salvato tiene la serie come **nome**; la serie nasce al salvataggio.
+- `CoverCropper.swift`: copertine ritagliate dalle foto dell'utente. L'AI scrive solo `foto` e `riquadro` (millesimi), mai immagini; l'app ritaglia e raddrizza in locale (Vision). I file si scrivono solo alla conferma dell'import.
 - `OnlineService.swift`: `OnlineClient` (pause tra le richieste), `Online.complete` (catena di fonti), `EnrichmentService` (coda dopo l'import).
 - Foto in `Application Support/Collezione/Photos`; le orfane si cancellano solo se non servono ad annullare l'import o alle copie automatiche.
 

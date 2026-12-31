@@ -46,6 +46,7 @@ struct PromptView: View {
                         HStack { Text("Tag"); TextField("separati da virgola", text: $tags).multilineTextAlignment(.trailing).autocorrectionDisabled() }
                         ForEach(c?.activeFields(for: lot.subcategoryID) ?? []) { FieldInput(field: loose($0), value: $lot.values[$0.id]) }
                     } header: { Text("Uguale per tutto il lotto") } footer: { Text("Facoltativo: vale per ogni pezzo che non dice altro.") }
+                    Section { Toggle("Ritaglia le copertine dalle foto", isOn: $lot.crops) } footer: { Text("L'AI indica dove sta ogni pezzo che si vede bene di fronte. Poi l'app lo ritaglia dalle tue foto: tienile nella libreria. Per gli altri pezzi cerca la copertina online.") }
                     Section {
                         PillButton(title: copied ? "Copiato" : "Copia prompt", icon: copied ? "checkmark" : "doc.on.doc.fill", tones: m3.primaryTones, height: 58) {
                             UIPasteboard.general.string = prompt

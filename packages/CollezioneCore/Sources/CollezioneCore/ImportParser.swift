@@ -28,6 +28,34 @@ public enum JSONValue: Decodable, Equatable, Sendable {
     var array: [JSONValue]? { if case .array(let a) = self { return a }; return nil }
 }
 
+/// Where a piece is in a photo, as fractions of width and height from the
+/// top left corner. The AI writes it as [left, top, right, bottom] in 0…1000.
+public struct CropBox: Equatable, Sendable {
+    public var x: Double, y: Double, width: Double, height: Double
+
+    public init(x: Double, y: Double, width: Double, height: Double) { self.x = x; self.y = y; self.width = width; self.height = height }
+
+    /// nil when the numbers can't be a usable box.
+    init?(_ v: [Double]) {
+        guard v.count == 4, v.allSatisfy({ $0.isFinite && $0 >= 0 }), let top = v.max(), top <= 1050 else { return nil }
+        let n = v.map { min(1, top <= 1 ? $0 : $0 / 1000) }
+        self.init(x: n[0], y: n[1], width: n[2] - n[0], height: n[3] - n[1])
+        guard width >= 0.02, height >= 0.02 else { return nil }
+    }
+
+    public func expanded(by k: Double) -> CropBox {
+        let l = max(0, x - width * k), t = max(0, y - height * k)
+        return CropBox(x: l, y: t, width: min(1, x + width * (1 + k)) - l, height: min(1, y + height * (1 + k)) - t)
+    }
+
+    /// 0…1: how much two boxes are the same (intersection over union).
+    public func overlap(_ o: CropBox) -> Double {
+        let w = min(x + width, o.x + o.width) - max(x, o.x), h = min(y + height, o.y + o.height) - max(y, o.y)
+        guard w > 0, h > 0 else { return 0 }
+        return w * h / (width * height + o.width * o.height - w * h)
+    }
+}
+
 public struct RawField: Equatable, Sendable {
     public var name: String
     public var value: String
@@ -53,6 +81,9 @@ public struct RawPiece: Equatable, Sendable {
     public var wish: Bool?
     public var fields: [RawField] = []
     public var toVerify: String?
+    /// Number of the photo, from 1, and place of the piece in it.
+    public var photo: Int?
+    public var box: CropBox?
     /// The original piece, when the file is an export of the app.
     public var base: Item?
 }
@@ -70,6 +101,8 @@ public struct ImportRow: Equatable, Identifiable, Sendable {
     /// Row corrected by hand.
     public var override: Item?
     public var overrideSeries: String?
+    /// Name of the photo cut out by the app; the file is written at the confirmation.
+    public var crop: String?
 }
 
 public enum DuplicateAction: String, CaseIterable, Sendable {
@@ -90,6 +123,8 @@ public struct ImportDraft: Equatable, Sendable {
     /// Set when the file is an export of the app.
     public var export: BackupFile?
     public var isExport: Bool { export != nil }
+    /// How many photos the boxes refer to; 0 = no piece to cut out.
+    public var photosNeeded: Int { rows.compactMap { $0.raw.box == nil ? nil : $0.raw.photo }.max() ?? 0 }
 
     public enum ParseError: Error, Equatable, LocalizedError {
         case noJSON, noPieces
@@ -259,8 +294,10 @@ public enum ImportParser {
                 if case .bool(false) = v { return }
                 if case .bool(true) = v { p.toVerify = p.toVerify ?? "Da controllare"; return }
                 if let s = v.plain, Fmt.parseBool(s) != false, p.toVerify == nil { p.toVerify = Fmt.parseBool(s) == true ? "Da controllare" : s }
+            case "foto", "photo": p.photo = p.photo ?? v.plain.flatMap(Fmt.parseNumber).flatMap { $0 >= 1 && $0 <= 1000 ? Int($0) : nil }
+            case "riquadro", "ritaglio", "box": p.box = p.box ?? CropBox((v.array ?? []).compactMap { $0.plain.flatMap(Double.init) })
             case "campi", "fields": for (k, f) in (v.object ?? [:]).sorted(by: { $0.key < $1.key }) { field(k, f) }
-            case "codice", "code", "id", "foto", "comuni": break // the code is always given by the app
+            case "codice", "code", "id", "comuni": break // the code is always given by the app
             default: field(key, v)
             }
         }
@@ -271,6 +308,8 @@ public enum ImportParser {
         for (k, v) in o.sorted(by: { $0.key < $1.key }) { add(k, v, onlyIfEmpty: false) }
         guard !p.title.isEmpty || !p.series.isEmpty || !p.barcode.isEmpty || !p.category.isEmpty || !p.fields.isEmpty else { return nil }
         for (k, v) in common.sorted(by: { $0.key < $1.key }) { add(k, v, onlyIfEmpty: true) }
+        if p.box != nil, p.photo == nil { p.photo = 1 }
+        if volumes.count > 1 { p.box = nil } // one box can't be the cover of many volumes
         guard volumes.count > 1 else {
             p.volume = volumes.first
             return [p]

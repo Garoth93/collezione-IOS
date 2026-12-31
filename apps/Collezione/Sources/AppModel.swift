@@ -280,7 +280,9 @@ final class AppModel {
     // MARK: - Import
 
     /// Writes an import already evaluated and confirmed by the user.
-    func commit(_ result: ImportResult, mode: ImportMode, export: BackupFile?) async -> Bool {
+    /// `crops`: covers cut out of the photos, by file name.
+    func commit(_ evaluated: ImportResult, mode: ImportMode, export: BackupFile?, crops: [String: UIImage] = [:]) async -> Bool {
+        var result = evaluated
         let before = data
         if mode == .replace {
             guard await makeSafetyCopy() else {
@@ -289,8 +291,13 @@ final class AppModel {
             }
         }
         if let export { await writePhotos(export.photoData) }
-        let record = ImportPlan.record(result, mode: mode, before: before)
-        mutate { $0 = result.data }
+        let wanted = result.data.photoNames
+        for (name, image) in crops where wanted.contains(name) {
+            if savePhoto(image, name: name) == nil { for i in result.data.items.indices { result.data.items[i].photos.removeAll { $0 == name } } }
+        }
+        let final = result
+        let record = ImportPlan.record(final, mode: mode, before: before)
+        mutate { $0 = final.data }
         lastImport = record
         Task.detached(priority: .utility) { try? JSONFileStore<ImportRecord>(url: AppFiles.lastImport, compact: true).save(record) }
         Haptics.success()
@@ -356,8 +363,7 @@ final class AppModel {
     // MARK: - Photos
 
     /// Saves a photo (JPEG, max 1600 px) and returns its file name.
-    func savePhoto(_ image: UIImage) -> String? {
-        let name = "\(UUID().uuidString.lowercased()).jpg"
+    func savePhoto(_ image: UIImage, name: String = "\(UUID().uuidString.lowercased()).jpg") -> String? {
         guard let jpeg = image.resizedForStorage(maxSide: 1600).jpegData(compressionQuality: 0.82) else { return nil }
         do {
             try jpeg.write(to: AppFiles.photo(name), options: .atomic)

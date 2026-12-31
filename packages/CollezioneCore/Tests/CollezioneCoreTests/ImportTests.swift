@@ -254,4 +254,32 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(it.title, "")
         XCTAssertEqual(it.volume, 6)
     }
+
+    func testBoxesAndCrops() throws {
+        let text = #"{"pezzi":[{"categoria":"Giochi","titolo":"Uno TEST","foto":2,"riquadro":[100,200,300,600]},{"categoria":"Giochi","titolo":"Due TEST","foto":1,"riquadro":null},{"categoria":"Giochi","titolo":"Tre TEST","riquadro":[300,200,100,600]},{"categoria":"Manga","serie":"Serie TEST","volume":"1-3","riquadro":[0,0,500,500]}]}"#
+        var plan = ImportPlan(draft: try ImportParser.parse(text))
+        XCTAssertEqual(plan.draft.photosNeeded, 2)
+        let b = try XCTUnwrap(plan.draft.rows[0].raw.box)
+        XCTAssertEqual([b.x, b.y, b.width, b.height].map { ($0 * 1000).rounded() }, [100, 200, 200, 400])
+        XCTAssertTrue(plan.draft.rows.dropFirst().allSatisfy { $0.raw.box == nil })
+        XCTAssertEqual(b.overlap(b), 1, accuracy: 0.0001)
+        XCTAssertEqual(b.overlap(CropBox(x: 0.5, y: 0, width: 0.1, height: 0.1)), 0)
+        plan.draft.rows[0].crop = "a.jpg"
+        var d = plan.evaluate(on: .initial()).data
+        XCTAssertEqual(d.items[0].photos, ["a.jpg"])
+        // Piece already there: skipped, or updated without losing its cover.
+        d.items[0].photos = ["mia.jpg"]
+        plan = ImportPlan(draft: try ImportParser.parse(text)) // a second import
+        plan.draft.rows[0].crop = "b.jpg"
+        XCTAssertEqual(plan.evaluate(on: d).data.items[0].photos, ["mia.jpg"])
+        plan.draft.rows[0].action = .update
+        XCTAssertEqual(plan.evaluate(on: d).data.items[0].photos, ["mia.jpg", "b.jpg"])
+    }
+
+    func testPromptAsksForBoxesOnlyIfWanted() {
+        var l = LotDefaults()
+        XCTAssertTrue(PromptBuilder.build(.initial(), defaults: l).contains("riquadro"))
+        l.crops = false
+        XCTAssertFalse(PromptBuilder.build(.initial(), defaults: l).contains("riquadro"))
+    }
 }

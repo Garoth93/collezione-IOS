@@ -264,6 +264,7 @@ public struct ImportPlan: Sendable {
                 return e
             }
             if item.title.trimmingCharacters(in: .whitespaces).isEmpty { item.title = d.series(item.seriesID).map { Volumes.title($0.name, item.volume) } ?? "" }
+            if let crop = r.crop, !item.photos.contains(crop) { item.photos.append(crop) }
             e.item = item
             if item.title.isEmpty, item.barcode.isEmpty {
                 e.state = .error("Manca il titolo.")

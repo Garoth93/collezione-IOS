@@ -64,8 +64,31 @@ enum Demo {
             ]}
             ```
             """)
+        case "importfoto":
+            model.sheet = .importer("""
+            {"pezzi":[
+              {"categoria":"Giochi","titolo":"Carta dritta TEST","foto":1,"riquadro":[90,110,430,480]},
+              {"categoria":"Giochi","titolo":"Carta storta TEST","foto":1,"riquadro":[520,90,940,520]},
+              {"categoria":"Giochi","titolo":"Solo dorso TEST","foto":1,"riquadro":null}
+            ]}
+            """)
         default: break
         }
+    }
+
+    /// A table with two covers, one of them tilted.
+    static var photo: Data? {
+        guard screen == "importfoto" else { return nil }
+        let size = CGSize(width: 1600, height: 2000), one = cover("#e8604c"), two = cover("#1f6fd6")
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: f).image { c in
+            UIColor(white: 0.25, alpha: 1).setFill(); c.fill(CGRect(origin: .zero, size: size))
+            one.draw(in: CGRect(x: 160, y: 240, width: 510, height: 714))
+            c.cgContext.translateBy(x: 1168, y: 610)
+            c.cgContext.rotate(by: 0.2)
+            two.draw(in: CGRect(x: -255, y: -357, width: 510, height: 714))
+        }.jpegData(compressionQuality: 0.9)
     }
 
     private static func cover(_ hex: String) -> UIImage {

@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import PhotosUI
 import CollezioneCore
 
 /// Import in two steps: text (pasted, clipboard or file) → preview. The
@@ -21,6 +22,11 @@ struct ImportView: View {
     @State private var confirmReplace = false
     @State private var writing = false
     @State private var work: Task<Void, Never>?
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var thumbs: [UIImage] = []
+    @State private var crops: [String: UIImage] = [:]
+    @State private var cutting = false
+    @State private var cropWork: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
@@ -32,7 +38,7 @@ struct ImportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if plan == nil { Button("Chiudi") { dismiss() } } else { Button("Indietro") { work?.cancel(); plan = nil; result = nil }.disabled(writing) }
+                    if plan == nil { Button("Chiudi") { dismiss() } } else { Button("Indietro") { work?.cancel(); resetCrops(); plan = nil; result = nil }.disabled(writing) }
                 }
             }
             .interactiveDismissDisabled(plan != nil)
@@ -45,7 +51,8 @@ struct ImportView: View {
             }
         }
         .onAppear { if plan == nil, text.isEmpty, !initialText.isEmpty { read(initialText) } }
-        .onDisappear { work?.cancel() }
+        .onDisappear { work?.cancel(); cropWork?.cancel() }
+        .onChange(of: picked) { _, items in if !items.isEmpty { load(items) } }
     }
 
     // MARK: Step 1
@@ -87,8 +94,12 @@ struct ImportView: View {
             switch r {
             case .success(let d):
                 base = model.data
+                resetCrops()
                 plan = ImportPlan(draft: d)
                 evaluate()
+                #if DEBUG
+                if let p = Demo.photo { cut([p]) }
+                #endif
             case .failure(let e): error = (e as? LocalizedError)?.errorDescription ?? e.localizedDescription
             }
         }
@@ -123,6 +134,7 @@ struct ImportView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     modeCard(plan, r)
                     counts(r)
+                    if plan.draft.photosNeeded > 0 { photosCard(plan) }
                     if !r.unknown.isEmpty { unknownCard(plan, r) }
                     if r.duplicateCount > 0 { duplicateCard(plan, r) }
                     SectionTitle("Pezzi", trailing: "\(r.rows.count)")
@@ -181,6 +193,77 @@ struct ImportView: View {
         .background(tones.container, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .combine)
     }
+
+    // MARK: Covers from the photos
+
+    private func photosCard(_ plan: ImportPlan) -> some View {
+        let need = plan.draft.photosNeeded, boxes = plan.draft.rows.filter { $0.raw.box != nil }.count
+        let done = plan.draft.rows.filter { $0.crop != nil }.count
+        return M3Card(color: m3.tertiaryContainer, padding: 16) {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Copertine dalle foto", systemImage: "crop").font(.m3TitleMedium)
+                Text(thumbs.isEmpty
+                     ? "L'AI ha segnato \(pieces(boxes)) da ritagliare. Scegli \(need == 1 ? "la stessa foto che le hai dato" : "le stesse \(need) foto, nello stesso ordine in cui le hai allegate")."
+                     : "Ritagli riusciti: \(done) su \(boxes). Se le copertine non corrispondono, riscegli le foto nell'ordine giusto.").font(.m3BodyMedium)
+                if !thumbs.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(Array(thumbs.enumerated()), id: \.offset) { i, t in
+                                Image(uiImage: t).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .overlay(alignment: .bottomTrailing) { Text("\(i + 1)").font(.m3LabelMedium).foregroundStyle(m3.tertiaryTones.onAccent).padding(.horizontal, 7).padding(.vertical, 2).background(m3.tertiary, in: Capsule()).padding(4) }
+                                    .accessibilityLabel("Foto \(i + 1)")
+                            }
+                        }
+                    }
+                    if thumbs.count < need, !cutting { Label("Mancano delle foto: l'AI ne ha viste almeno \(need).", systemImage: "exclamationmark.triangle.fill").font(.m3BodySmall) }
+                }
+                HStack(spacing: 12) {
+                    PhotosPicker(selection: $picked, maxSelectionCount: 50, selectionBehavior: .ordered, matching: .images) { Label(thumbs.isEmpty ? "Scegli le foto" : "Riscegli", systemImage: "photo.on.rectangle") }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule).disabled(cutting)
+                    if cutting { ExpressiveLoader(size: 28) }
+                }
+            }
+            .foregroundStyle(m3.onTertiaryContainer)
+        }
+    }
+
+    private func resetCrops() {
+        cropWork?.cancel()
+        picked = []; thumbs = []; crops = [:]; cutting = false
+    }
+
+    private func load(_ items: [PhotosPickerItem]) {
+        cropWork?.cancel()
+        cutting = true
+        cropWork = Task {
+            var photos: [Data] = []
+            for i in items {
+                // An unreadable photo keeps its place, or the numbers would shift.
+                photos.append((try? await i.loadTransferable(type: Data.self)) ?? Data())
+                if Task.isCancelled { return }
+            }
+            cut(photos)
+        }
+    }
+
+    private func cut(_ photos: [Data]) {
+        guard let rows = plan?.draft.rows else { return }
+        cropWork?.cancel()
+        cutting = true
+        let jobs = rows.compactMap { r in r.raw.box.flatMap { b in r.raw.photo.map { CoverCropper.Job(row: r.id, photo: $0, box: b) } } }
+        cropWork = Task {
+            let out = await CoverCropper.run(photos, jobs)
+            if Task.isCancelled { return }
+            var named: [String: UIImage] = [:], names: [UUID: String] = [:]
+            for (id, image) in out.crops { let n = "\(UUID().uuidString.lowercased()).jpg"; named[n] = image; names[id] = n }
+            crops = named
+            thumbs = out.thumbs
+            cutting = false
+            change { p in for i in p.draft.rows.indices { p.draft.rows[i].crop = names[p.draft.rows[i].id] } }
+        }
+    }
+
+    private func crop(of id: UUID) -> String? { plan?.draft.rows.first { $0.id == id }?.crop }
 
     private func unknownCard(_ plan: ImportPlan, _ r: ImportResult) -> some View {
         let open = r.unknown.filter { plan.resolutions[$0.id] == nil }
@@ -252,7 +335,13 @@ struct ImportView: View {
         let out = e.state == .excluded
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
-                CoverView(photo: nil, category: c, iconSize: 16).frame(width: 40, height: 56).clipShape(RoundedRectangle(cornerRadius: 10))
+                let cropName = crop(of: e.id)
+                Group {
+                    if let cover = cropName.flatMap({ crops[$0] }) { Image(uiImage: cover).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 8)) } else {
+                        CoverView(photo: nil, category: c, iconSize: 16).clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+                .frame(width: cropName == nil ? 40 : 64, height: cropName == nil ? 56 : 88)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title(e)).font(.m3TitleSmall).foregroundStyle(m3.onSurface).strikethrough(out)
                     if let it = e.item { Text(([c?.name].compactMap { $0 } + [ItemInfo.subtitle(it, c), it.location]).filter { !$0.isEmpty }.joined(separator: " · ")).font(.m3BodySmall).foregroundStyle(m3.onSurfaceVariant).lineLimit(2) }
@@ -260,6 +349,10 @@ struct ImportView: View {
                 Spacer(minLength: 4)
                 Menu {
                     Button("Correggi", systemImage: "pencil") { editing = e }
+                    if let cropName {
+                        Button("Ruota la copertina", systemImage: "rotate.right") { crops[cropName] = crops[cropName]?.turnedRight() }
+                        Button("Togli la copertina", systemImage: "photo.badge.minus") { edit(row: e.id) { $0.crop = nil } }
+                    }
                     Button(out ? "Rimetti" : "Togli", systemImage: out ? "arrow.uturn.backward" : "minus.circle") { edit(row: e.id) { $0.included.toggle() } }
                 } label: { Image(systemName: "ellipsis").font(.headline).foregroundStyle(m3.onSurfaceVariant).frame(width: 36, height: 36) }
                 .accessibilityLabel("Azioni sulla riga \(e.number)")
@@ -306,6 +399,7 @@ struct ImportView: View {
         if e.item == nil { it.title = plan?.draft.rows.first { $0.id == e.id }?.raw.title ?? "" }
         it.toVerify = e.toVerify
         it.code = ""
+        if let n = crop(of: e.id) { it.photos.removeAll { $0 == n } } // not on disk yet, the import adds it again
         return ItemEditorView(draft: ItemDraft(item: it, series: context.series(it.seriesID)?.name ?? e.seriesName), isNew: true, context: context) { d in
             var saved = d.item
             // A cover found online while correcting: it becomes a photo now.
@@ -322,7 +416,7 @@ struct ImportView: View {
             PillButton(title: writing ? "Salvo…" : n == 0 ? "Niente da importare" : "Importa \(n)", icon: "square.and.arrow.down.fill", tones: plan.mode == .replace ? m3.errorTones : m3.primaryTones, height: 58) {
                 if plan.mode == .replace { confirmReplace = true } else { commit(plan, r) }
             }
-            .disabled(n == 0 || r.pendingCount > 0 || writing)
+            .disabled(n == 0 || r.pendingCount > 0 || writing || cutting)
             .opacity(n == 0 || r.pendingCount > 0 || writing ? 0.5 : 1)
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
@@ -339,7 +433,7 @@ struct ImportView: View {
                 final = await Task.detached(priority: .userInitiated) { plan.evaluate(on: now) }.value
                 if final.pendingCount > 0 { base = now; result = final; writing = false; return }
             }
-            let ok = await model.commit(final, mode: plan.mode, export: plan.draft.export)
+            let ok = await model.commit(final, mode: plan.mode, export: plan.draft.export, crops: crops)
             writing = false
             if ok { model.filter = ItemFilter(); model.path = []; model.tab = .collection; dismiss() }
         }
