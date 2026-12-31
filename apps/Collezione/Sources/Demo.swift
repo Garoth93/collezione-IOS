@@ -78,7 +78,7 @@ enum Demo {
 
     /// A table with two covers, one of them tilted.
     static var photo: Data? {
-        guard screen == "importfoto" else { return nil }
+        guard screen == "importfoto" || screen == "crops" else { return nil }
         let size = CGSize(width: 1600, height: 2000), one = cover("#e8604c"), two = cover("#1f6fd6")
         let f = UIGraphicsImageRendererFormat()
         f.scale = 1
@@ -101,6 +101,24 @@ enum Demo {
     }
 }
 
+/// The covers cut out of the synthetic photo, whole: the second must be straight.
+struct DemoCrops: View {
+    @State private var images: [UIImage] = []
+    var body: some View {
+        VStack(spacing: 16) {
+            ForEach(Array(images.enumerated()), id: \.offset) { _, i in
+                Image(uiImage: i).resizable().scaledToFit().frame(maxHeight: 330).border(.green, width: 1)
+                Text("\(Int(i.size.width))×\(Int(i.size.height))")
+            }
+        }
+        .task {
+            let jobs = [CropBox(x: 0.09, y: 0.11, width: 0.34, height: 0.37), CropBox(x: 0.52, y: 0.09, width: 0.42, height: 0.43)].map { CoverCropper.Job(row: UUID(), photo: 1, box: $0) }
+            let out = await CoverCropper.run([Demo.photo ?? Data()], jobs)
+            images = jobs.compactMap { out.crops[$0.row] }
+        }
+    }
+}
+
 /// Screens reached by a tap in the app.
 struct DemoCover: ViewModifier {
     @Environment(AppModel.self) private var model
@@ -111,6 +129,7 @@ struct DemoCover: ViewModifier {
             case "category": CategoryEditorView(category: c)
             case "categories": NavigationStack { CategoriesView() }
             case "field": FieldEditor(field: c.fields[0], category: c, hasData: true) { _ in }
+            case "crops": DemoCrops()
             case "filter": FilterView(filter: .constant(model.filter))
             default: content
             }

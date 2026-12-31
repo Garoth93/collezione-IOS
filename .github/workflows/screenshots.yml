@@ -41,7 +41,7 @@ jobs:
           xcrun simctl install "$ID" "$APP"
           xcrun simctl privacy "$ID" grant camera com.garoth93.collezione || true
           mkdir -p shots; bad=0; first=1
-          for s in home list dark item series volumes wishes stats statsdark more editor bulk scan search prompt import importfoto category categories field filter; do
+          for s in home list dark item series volumes wishes stats statsdark more editor bulk scan search prompt import importfoto crops category categories field filter; do
             pid=$(xcrun simctl launch --terminate-running-process "$ID" com.garoth93.collezione -demo $s -AppleLanguages "(it)" | awk '{print $2}')
             sleep $([ $first = 1 ] && echo 25 || echo 6); first=0
             xcrun simctl io "$ID" screenshot --type=png "shots/$s.png"
