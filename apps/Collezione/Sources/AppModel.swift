@@ -20,6 +20,8 @@ enum AppSheet: Identifiable {
     case bulk(UUID?)
     case importer(String)
     case prompt
+    /// Lists in CSV, Excel, PDF and text; nil = no piece selected yet.
+    case extract(Set<UUID>?)
 
     var id: String {
         switch self {
@@ -29,6 +31,7 @@ enum AppSheet: Identifiable {
         case .bulk: return "bulk"
         case .importer: return "importer"
         case .prompt: return "prompt"
+        case .extract: return "extract"
         }
     }
 }

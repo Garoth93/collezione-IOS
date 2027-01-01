@@ -250,9 +250,29 @@ final class RegistryTests: XCTestCase {
         XCTAssertEqual(b.photoData["a.jpg"], Data([1, 2]))
         XCTAssertThrowsError(try JSONFileStore<CollectionData>.decoder.decode(CollectionData.self, from: Data("{}".utf8)))
         XCTAssertEqual(CloudBackupPlan.folderName, "collezione")
-        let csv = CSVExport.make(d)
-        XCTAssertTrue(csv.contains("GIO-PS2-0001;Collezione;Giochi;PlayStation 2;Gioco TEST"))
-        XCTAssertEqual(CSVExport.cell("a;\"b\""), "\"a;\"\"b\"\"\"")
+    }
+
+    func testExtract() throws {
+        var d = CollectionData.initial()
+        let region = Syn.field(d, "GIO", "Regione")
+        Syn.add(&d, "Gioco; \"uno\" TEST & <b>") { $0.purchaseDate = Fmt.parseDay("2024-03-09"); $0.estimatedValue = 12.5; $0.quantity = 2; $0.values[region.id] = .text(region.options[0].name) }
+        Syn.volume(&d, "Serie TEST", 3)
+        let items = d.items, all = Extract.columns(items, in: d)
+        XCTAssertTrue(all.contains { $0.name == "Regione" })
+        XCTAssertFalse(all.contains { $0.id == "barcode" }) // empty columns are left out
+        let csv = String(decoding: Extract.csv(items, columns: all, in: d), as: UTF8.self)
+        XCTAssertTrue(csv.contains("GIO-PS2-0001;Collezione;Giochi;PlayStation 2;\"Gioco; \"\"uno\"\" TEST & <b>\""))
+        XCTAssertTrue(csv.contains("2024-03-09;12,5"))
+        let few = all.filter { Extract.proposed(.text, from: all).contains($0.id) }
+        let text = Extract.text(items, columns: few, in: d)
+        XCTAssertTrue(text.contains("3 pezzi\n"))
+        XCTAssertTrue(text.contains("GIOCHI (2)\n- Gioco; \"uno\" TEST & <b> · PlayStation 2 · ×2\n"))
+        XCTAssertEqual(Extract.serial(Fmt.parseDay("2024-03-09")!), 45360)
+        XCTAssertEqual([0, 25, 26, 701, 702].map(Extract.letters), ["A", "Z", "AA", "ZZ", "AAA"])
+        XCTAssertEqual(Zip.crc(Data("123456789".utf8)), 0xCBF4_3926)
+        let x = Extract.xlsx(items, columns: all, in: d)
+        XCTAssertEqual(Array(x.prefix(2)), Array("PK".utf8))
+        if let out = ProcessInfo.processInfo.environment["EXTRACT_OUT"] { try x.write(to: URL(fileURLWithPath: out)) }
     }
 
     func testParsing() {

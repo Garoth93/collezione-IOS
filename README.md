@@ -6,7 +6,8 @@ App iPhone nativa (Swift, SwiftUI, iOS 26) per gestire collezioni di ogni tipo: 
 - Codice univoco `CATEGORIA-SOTTOCATEGORIA-0001`, mai cambiato e mai riusato.
 - Scansione dei codici a barre con avviso doppione offline, ricerca online, raffica di volumi.
 - Serie con i buchi, desideri, prestiti, garanzie, statistiche.
-- Import JSON con anteprima e annullamento, prompt per l'import da foto con l'AI, export JSON e CSV.
+- Import JSON con anteprima e annullamento, prompt per l'import da foto con l'AI, export JSON.
+- Estrazione di elenchi in CSV, Excel, PDF e testo, con filtri, categorie e selezione multipla.
 - Dati solo sul telefono, backup in iCloud Drive.
 
 La build si fa solo su GitHub Actions (nessun `.xcodeproj` nella repo). Regole di lavoro, struttura e fonti online: [CLAUDE.md](CLAUDE.md).

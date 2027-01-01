@@ -66,7 +66,10 @@ struct CollectionView: View {
                 Button(chosen == all ? "Nessuno" : "Tutti (\(all.count))") { Haptics.selection(); selection = chosen == all ? [] : all }
             }
             .font(.m3LabelLarge)
-            PillButton(title: deleting ? "Elimino…" : chosen.isEmpty ? "Elimina" : "Elimina \(chosen.count)", icon: "trash.fill", tones: m3.errorTones, height: 54) { confirmDelete = true }
+            HStack(spacing: 10) {
+                PillButton(title: "Estrai", icon: "square.and.arrow.up.fill", tones: m3.primaryTones, height: 54) { model.sheet = .extract(chosen) }
+                PillButton(title: deleting ? "Elimino…" : "Elimina", icon: "trash.fill", tones: m3.errorTones, height: 54) { confirmDelete = true }
+            }
                 .disabled(chosen.isEmpty || deleting).opacity(chosen.isEmpty || deleting ? 0.5 : 1)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)

@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import PDFKit
 import CollezioneCore
 
 /// Synthetic collection and a fixed screen for screenshots.yml. Debug builds
@@ -52,6 +53,7 @@ enum Demo {
         case "bulk": model.sheet = .bulk(d.series.first?.id)
         case "scan": model.sheet = .scan
         case "search": model.sheet = .search(model.choice)
+        case "extract": model.sheet = .extract(nil)
         case "prompt": model.sheet = .prompt
         case "import":
             model.sheet = .importer("""
@@ -120,6 +122,21 @@ struct DemoCrops: View {
     }
 }
 
+/// First page of the extracted PDF.
+struct DemoPDF: View {
+    @Environment(AppModel.self) private var model
+    @State private var page: UIImage?
+    var body: some View {
+        Group { if let page { Image(uiImage: page).resizable().scaledToFit().border(.gray) } else { Color.clear } }
+            .padding(8)
+            .task {
+                let d = model.data, all = Extract.columns(d.items, in: d), cols = all.filter { Extract.proposed(.pdf, from: all).contains($0.id) }
+                let raw = ExtractPDF.make(Extract.groups(d.items, columns: cols, in: d), summary: Extract.summary(d.items, columns: cols), covers: true)
+                page = PDFDocument(data: raw)?.page(at: 0)?.thumbnail(of: CGSize(width: 1190, height: 1684), for: .mediaBox)
+            }
+    }
+}
+
 /// Screens reached by a tap in the app.
 struct DemoCover: ViewModifier {
     @Environment(AppModel.self) private var model
@@ -131,6 +148,7 @@ struct DemoCover: ViewModifier {
             case "categories": NavigationStack { CategoriesView() }
             case "field": FieldEditor(field: c.fields[0], category: c, hasData: true) { _ in }
             case "crops": DemoCrops()
+            case "pdf": DemoPDF()
             case "filter": FilterView(filter: .constant(model.filter))
             default: content
             }

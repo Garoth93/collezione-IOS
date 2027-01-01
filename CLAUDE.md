@@ -29,7 +29,8 @@ Container iCloud `iCloud.com.garoth93.backup`, sottocartella `collezione`. Nient
 - `Online.swift`: richieste e lettura delle fonti (la rete la fa l'app), `Enrichment`.
 - `ImportParser.swift`, `ImportPlan.swift`: lettura tollerante e simulazione dell'import, `ImportRecord` per annullarlo.
 - `PromptBuilder.swift`: prompt per l'AI generato dalla configurazione; un test reimporta il suo esempio.
-- `Backup.swift`: export, piano dei backup iCloud, CSV.
+- `Backup.swift`: export, piano dei backup iCloud.
+- `Extract.swift`: elenchi CSV, Excel (.xlsx scritto a mano, zip senza compressione) e testo; il PDF è in `ExtractPDF.swift` nell'app.
 
 ### `apps/Collezione`
 

@@ -35,6 +35,7 @@ struct RootView: View {
                 case .bulk(let id): BulkVolumesView(seriesID: id)
                 case .importer(let t): ImportView(initialText: t)
                 case .prompt: PromptView()
+                case .extract(let ids): ExtractView(ids: ids)
                 }
             }
             .environment(\.m3, m3)

@@ -82,10 +82,8 @@ struct MoreView: View {
         Section {
             Toggle("Con le foto", isOn: $photos)
             Button { exportJSON() } label: { HStack { Label("Esporta JSON completo", systemImage: "square.and.arrow.up"); if preparing { Spacer(); ExpressiveLoader(size: 22) } } }.disabled(preparing)
-            Button("Esporta CSV", systemImage: "tablecells") {
-                present(Data(CSVExport.make(model.data).utf8), .commaSeparatedText, BackupFile.fileName("pezzi", ext: "csv"))
-            }
-        } header: { Text("Esporta") } footer: { Text("Il JSON contiene categorie, campi e pezzi: reimportandolo tornano anche i codici originali.") }
+            Button("Estrai CSV, Excel, PDF o testo", systemImage: "tablecells") { model.sheet = .extract(nil) }.disabled(model.data.items.isEmpty)
+        } header: { Text("Esporta") } footer: { Text("Il JSON contiene categorie, campi e pezzi: reimportandolo tornano anche i codici originali. «Estrai» crea invece elenchi da leggere, con i pezzi e le colonne che scegli.") }
     }
 
     private func backupSection(_ s: AppSettings) -> some View {
